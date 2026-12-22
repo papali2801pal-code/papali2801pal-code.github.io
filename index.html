@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fruit Bust: Mandi Masti</title>
+<meta name="claude:search" content="Fruit Bust: Mandi Masti is a fruit tapping arcade game in Hinglish. Players tap flying fruit and avoid bombs across 20 levels, a boss fight and an endless mode.">
+<meta name="theme-color" content="#7a2e0e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#3b1606;font-family:system-ui,sans-serif;color:#fff}
+#app{position:fixed;inset:0;max-width:520px;margin:auto;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.scr{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;overflow-y:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 24px;background:linear-gradient(#ffb02e,#e8590c 55%,#7a2e0e);text-align:center}
+.scr.on{display:flex}
+.scr>*{flex-shrink:0}
+h1{font-size:44px;line-height:1;margin-top:5vh;text-shadow:0 4px 0 #7a2e0e}
+h2{font-size:26px;margin:8px 0;text-shadow:0 3px 0 #7a2e0e}
+.sub{font-weight:700;margin:6px 0 18px}
+.big{font-size:64px;margin:14px 0}
+button{font:800 19px system-ui,sans-serif;border:0;border-radius:16px;padding:13px 24px;margin:6px;min-width:200px;background:#2f9e44;color:#fff;box-shadow:0 5px 0 #175c27}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #175c27}
+button.alt{background:#fff;color:#7a2e0e;box-shadow:0 5px 0 #c98a5a}
+.card{background:#fff4dc;color:#4a1d07;border-radius:18px;padding:14px 16px;margin:10px 0;max-width:360px;font-weight:600;line-height:1.45}
+.zone{width:100%;max-width:380px;margin-bottom:12px}
+.zone b{display:block;margin-bottom:6px;font-size:17px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.lv{min-width:0;width:66px;padding:12px 0;margin:0}
+.lv:disabled{background:#a98b72;box-shadow:0 5px 0 #6e5645;opacity:.75}
+#pauseBtn{position:absolute;right:10px;top:calc(62px + env(safe-area-inset-top));min-width:0;padding:6px 12px;font-size:16px;display:none;margin:0}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="c"></canvas>
+<button id="pauseBtn" class="alt">⏸</button>
+
+<div id="home" class="scr on">
+<h1>FRUIT<br>BUST</h1><div class="sub">Mandi Masti</div>
+<div class="big">👦👵🦜🧙</div>
+<div class="card">Jadugar <b>Gadbad Singh</b> ne saare phal uda diye! Chintu, Dadi ki dukaan aur Phal Mela bachao.</div>
+<button id="playBtn">▶ Khelo</button>
+<button id="mapBtn" class="alt">🗺️ Levels</button>
+<button id="endBtn" class="alt">♾️ Endless</button>
+<button id="soundBtn" class="alt"></button>
+<div class="sub" id="bestTxt"></div>
+</div>
+
+<div id="map" class="scr"><h2>Mandi ka Naksha</h2><div id="zones" style="width:100%;display:flex;flex-direction:column;align-items:center"></div><button class="alt" data-home>⬅ Wapas</button></div>
+
+<div id="msg" class="scr"><h2 id="mTitle"></h2><div class="big" id="mIcon"></div><div class="card" id="mText"></div><button id="mOk"></button><button id="mAlt" class="alt"></button></div>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const cv=$('c'),x=cv.getContext('2d');
+let W=0,H=0;
+function resize(){const d=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',resize);resize();
+
+let save={unlocked:1,best:0,sound:true,endlessOpen:false};
+try{Object.assign(save,JSON.parse(localStorage.getItem('fruitbust')||'{}'))}catch(e){}
+const store=()=>{try{localStorage.setItem('fruitbust',JSON.stringify(save))}catch(e){}};
+
+const TARGET=[15,20,25,30,35,40,45,50,50,55,60,65,55,60,65,70,70,75,80,50];
+const ZONES=[
+ {n:'🥭 Aam Gali',a:1,b:4,bg:['#ffd43b','#f08c00'],story:'Dadi: "Chintu beta, aam gali mein phal udte phir rahe hain. Pakad lo!"'},
+ {n:'🍉 Tarbooz Chowk',a:5,b:8,bg:['#8ce99a','#2b8a3e'],story:'Mithu: "Tain tain! Bada tarbooz do baar tap karna, 2 point milenge!"'},
+ {n:'🌧️ Barsaati Bazaar',a:9,b:12,bg:['#74c0fc','#1c4f8a'],story:'Barish aa gayi! Hawa se phal idhar-udhar jhoolte hain.'},
+ {n:'🌙 Raat ki Mandi',a:13,b:16,bg:['#3b3b8f','#0b0b2a'],story:'Andhera hai. Bomb ki laal chamak dhyan se dekho.'},
+ {n:'🎈 Gubbara',a:17,b:19,bg:['#a5d8ff','#f783ac'],story:'Gadbad Singh ne phal gubbaron mein baandh diye. Upar udne se pehle pakdo!'},
+ {n:'🧙 Aakhri Takkar',a:20,b:20,bg:['#7048e8','#2b0a3d'],story:'Gadbad Singh saamne hai! 45 second mein 50 phal wapas chheeno.'}];
+const zoneOf=l=>ZONES.findIndex(z=>l>=z.a&&l<=z.b);
+const FRUITS=['🥭','🍎','🍌','🍊','🍇','🍓','🍍','🍐'];
+
+/* sound */
+let ac;
+function tone(f,d,type='sine',f2,vol=.15){if(!save.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+
+/* screens */
+function show(id){document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));$('pauseBtn').style.display=id?'none':'block'}
+function message(title,icon,text,ok,onOk,alt,onAlt){$('mTitle').textContent=title;$('mIcon').textContent=icon;$('mText').textContent=text;$('mOk').textContent=ok;$('mOk').onclick=onOk;$('mAlt').textContent=alt;$('mAlt').onclick=onAlt;show('msg')}
+function goHome(){G=null;$('bestTxt').textContent='🏆 Endless best: '+save.best;$('soundBtn').textContent=save.sound?'🔊 Sound ON':'🔇 Sound OFF';$('endBtn').textContent=save.endlessOpen?'♾️ Endless':'🔒 Endless (Level 20 jeeto)';show('home')}
+function goMap(){G=null;const box=$('zones');box.innerHTML='';for(const z of ZONES){const d=document.createElement('div');d.className='zone';d.innerHTML='<b>'+z.n+'</b><div class="row"></div>';for(let l=z.a;l<=z.b;l++){const b=document.createElement('button');b.className='lv';b.textContent=l>save.unlocked?'🔒':l;b.disabled=l>save.unlocked;b.onclick=()=>intro(l);d.lastChild.appendChild(b)}box.appendChild(d)}show('map')}
+function intro(l){const z=ZONES[zoneOf(l)];message(l===20?'Level 20: BOSS':'Level '+l,l===20?'🧙':'👦',(l===z.a?z.story+' ':'')+'Lakshya: '+TARGET[l-1]+(l===20?' phal':' point')+' · 45 sec · 3 ❤️. Bomb 💣 mat chhuna!','Shuru karo',()=>start(l),'Naksha',goMap)}
+
+/* game */
+let G=null;
+function start(level){resize();G={level,endless:level===0,boss:level===20,zone:level?zoneOf(level):0,score:0,lives:3,time:45,age:0,combo:0,spawn:.4,items:[],fx:[],paused:false,flash:0,bx:0};show(null)}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function spawn(){
+ const z=G.zone,bomb=Math.random()<(G.endless?Math.min(.1+G.age/600,.24):.08+G.level*.005);
+ const melon=!bomb&&!G.boss&&z===1&&Math.random()<.2;
+ const r=melon?44:33;
+ const it={e:bomb?'💣':melon?'🍉':FRUITS[Math.random()*FRUITS.length|0],bomb,r,hp:melon?2:1,a:rnd(-.3,.3),va:rnd(-2,2),balloon:z===4&&!G.endless};
+ const g=H*.75;
+ if(G.boss){it.x=G.bx;it.y=150;it.vx=rnd(-W*.35,W*.35);it.vy=rnd(-H*.2,0);it.g=g*.55}
+ else if(it.balloon){it.x=rnd(r+10,W-r-10);it.y=H+r+30;it.vx=rnd(-20,20);it.vy=-H*rnd(.24,.34);it.g=0}
+ else{it.x=rnd(r+10,W-r-10);it.y=H+r;const peak=rnd(H*.5,H*.75);it.vy=-Math.sqrt(2*g*peak);it.vx=(W/2-it.x)*rnd(.1,.7);it.g=g}
+ G.items.push(it)}
+const pop=(px,py,t,c='#fff')=>G.fx.push({x:px,y:py,t,c,life:.7});
+function hurt(){G.lives--;G.combo=0;G.flash=.35;tone(150,.4,'sawtooth',40,.3);if(navigator.vibrate)navigator.vibrate(150);if(G.lives<=0)finish(false,'Lives khatam!')}
+function tap(px,py){
+ if(!G||G.paused)return;
+ for(let i=G.items.length-1;i>=0;i--){const it=G.items[i];
+  if(Math.hypot(px-it.x,py-it.y)>it.r+12)continue;
+  if(it.bomb){G.items.splice(i,1);pop(px,py,'💥 BOOM','#ffe066');hurt();return}
+  if(--it.hp>0){tone(300,.08,'square');pop(it.x,it.y,'Ek aur!');it.vy=Math.min(it.vy,-H*.25);return}
+  G.items.splice(i,1);
+  let pts=it.e==='🍉'?2:1;G.combo++;
+  if(!G.boss&&G.combo%5===0){pts+=2;pop(W/2,H*.35,'🔥 COMBO x'+G.combo+'  +2','#ffe066');tone(660,.25,'triangle',1320)}
+  G.score+=pts;pop(it.x,it.y,'+'+pts);tone(420+Math.min(G.combo,12)*40,.1,'sine',900);
+  for(let k=0;k<7;k++)G.fx.push({x:it.x,y:it.y,vx:rnd(-160,160),vy:rnd(-220,60),t:'●',c:['#ff6b6b','#ffd43b','#69db7c','#ff922b'][k%4],life:.5});
+  if(!G.endless&&G.score>=TARGET[G.level-1])finish(true);
+  return}
+}
+function finish(win,why){
+ const g=G;if(!g||g.over)return;g.over=true;g.paused=true;
+ if(g.endless){const nb=g.score>save.best;if(nb){save.best=g.score;store()}message(nb?'Naya Record!':'Game Over',nb?'🏆':'🦜','Score: '+g.score+' · Best: '+save.best,'Phir se',()=>start(0),'Home',goHome);return}
+ if(win){tone(520,.5,'triangle',1040);
+  if(g.level===20){save.endlessOpen=true;store();message('Phal Mela bach gaya!','🎉','Gadbad Singh bhaag gaya! Dadi: "Shabaash Chintu!" Ab Endless mode khul gaya hai.','♾️ Endless khelo',()=>start(0),'Home',goHome)}
+  else{save.unlocked=Math.max(save.unlocked,g.level+1);store();message('Level '+g.level+' paar!','🥳','Score: '+g.score+' · ❤️ '+g.lives+' bache','Agla level',()=>intro(g.level+1),'Naksha',goMap)}}
+ else{tone(300,.6,'sawtooth',90);message('Arre re!','😵',why+' Score: '+g.score+' / '+TARGET[g.level-1],'Phir se',()=>start(g.level),'Naksha',goMap)}
+}
+
+function update(dt){
+ G.age+=dt;
+ if(!G.endless){G.time-=dt;if(G.time<=0){G.time=0;finish(false,'Time khatam!');return}}
+ if(G.boss)G.bx=W/2+Math.sin(G.age*1.4)*W*.33;
+ G.spawn-=dt;
+ if(G.spawn<=0){spawn();
+  G.spawn=G.endless?Math.max(.28,.75-G.age*.005):G.boss?.45:45/(TARGET[G.level-1]*1.8)}
+ for(let i=G.items.length-1;i>=0;i--){const it=G.items[i];
+  it.vy+=it.g*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.a+=it.va*dt;
+  if(G.zone===2&&!G.endless)it.x+=Math.sin(G.age*3+it.r+it.y/60)*55*dt;
+  if(it.x<it.r){it.x=it.r;it.vx=Math.abs(it.vx)}if(it.x>W-it.r){it.x=W-it.r;it.vx=-Math.abs(it.vx)}
+  if((it.y>H+80&&it.vy>0)||it.y<-80){G.items.splice(i,1);if(!it.bomb)G.combo=0}}
+}
+function emo(e,px,py,s,a=0){x.save();x.translate(px,py);x.rotate(a);x.font=s+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#000';x.fillText(e,0,0);x.restore()}
+function txt(t,px,py,s,c='#fff',al='center'){x.font='800 '+s+'px system-ui,sans-serif';x.textAlign=al;x.textBaseline='middle';x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.55)';x.lineJoin='round';x.strokeText(t,px,py);x.fillStyle=c;x.fillText(t,px,py)}
+function draw(dt){
+ const z=ZONES[G.zone],gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,z.bg[0]);gr.addColorStop(1,z.bg[1]);x.fillStyle=gr;x.fillRect(0,0,W,H);
+ if(G.zone===2&&!G.endless){x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=2;x.beginPath();for(let i=0;i<50;i++){const rx=(i*97)%W,ry=(i*53+G.age*700)%H;x.moveTo(rx,ry);x.lineTo(rx-4,ry+16)}x.stroke()}
+ if(G.zone===3){x.fillStyle='#fff';for(let i=0;i<40;i++)x.fillRect((i*131)%W,(i*71)%(H*.6),2,2);emo('🌙',50,140,40)}
+ if(G.boss){emo('🧙',G.bx,135,76,Math.sin(G.age*5)*.12)}
+ for(const it of G.items){
+  if(it.balloon){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(it.x,it.y-it.r*.6);x.lineTo(it.x,it.y-it.r-18);x.stroke();emo('🎈',it.x,it.y-it.r-36,42)}
+  x.beginPath();x.arc(it.x,it.y,it.r+4,0,7);x.fillStyle=it.bomb?'rgba(255,40,40,.55)':'rgba(255,255,255,.3)';x.fill();
+  emo(it.e,it.x,it.y,it.r*1.6,it.a);
+  if(it.hp>1)txt('x2',it.x+it.r*.7,it.y-it.r*.7,16)}
+ for(let i=G.fx.length-1;i>=0;i--){const f=G.fx[i];f.life-=dt;if(f.life<=0){G.fx.splice(i,1);continue}if(f.vx!==undefined){f.vy+=600*dt;f.x+=f.vx*dt;f.y+=f.vy*dt}else f.y-=50*dt;txt(f.t,f.x,f.y,f.vx!==undefined?16:22,f.c)}
+ if(G.flash>0){G.flash-=dt;x.fillStyle='rgba(255,0,0,'+Math.max(0,G.flash)+')';x.fillRect(0,0,W,H)}
+ const goal=G.endless?'':' / '+TARGET[G.level-1];
+ txt('⭐ '+G.score+goal,14,28,24,'#fff','left');
+ txt('❤️'.repeat(G.lives),W-12,28,20,'#fff','right');
+ txt(G.endless?'♾️ Best '+save.best:'⏱ '+Math.ceil(G.time)+'  ·  L'+G.level,W/2,62,18);
+ if(G.combo>1)txt('Combo '+G.combo,14,62,16,'#ffe066','left');
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(.04,Math.max(0,(now-last)/1000));last=now;if(G&&!G.paused){update(dt);if(G&&!G.paused)draw(dt)}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();tap(e.clientX-r.left,e.clientY-r.top)});
+function pause(){if(!G||G.paused||G.over)return;G.paused=true;const g=G;message('Ruka hua','⏸','Aaram kar lo.','▶ Jaari rakho',()=>{G=g;g.paused=false;show(null)},'Home',goHome)}
+$('pauseBtn').onclick=pause;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+$('playBtn').onclick=()=>intro(save.unlocked);
+$('mapBtn').onclick=goMap;
+$('endBtn').onclick=()=>{if(save.endlessOpen)start(0)};
+$('soundBtn').onclick=()=>{save.sound=!save.sound;store();goHome()};
+document.querySelector('[data-home]').onclick=goHome;
+goHome();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

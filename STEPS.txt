@@ -1,0 +1,16 @@
+FRUIT BUST - Publish karne ke steps
+
+0. privacy.html mein YAHAN-APNA-EMAIL ki jagah apna email likho.
+1. GitHub par repo banao: USERNAME.github.io  (isi naam se, taaki assetlinks.json root par rahe)
+2. Is folder ki saari files upload karo (.nojekyll bhi). Settings > Pages check karo.
+   Game: https://USERNAME.github.io/
+3. pwabuilder.com par URL daalo > Package for stores > Android.
+   Zip download karo. Signing key aur password SAMBHAL KAR rakhna - update ke liye zaroori.
+4. PWABuilder zip ki assetlinks.json ko repo mein .well-known/assetlinks.json par daalo.
+   (Hidden folder upload na ho to GitHub par "Add file > Create new file" mein poora path likho.)
+5. Play Console account ($25, ek baar). App banao, .aab file Closed testing mein upload karo.
+   Play Console > App signing wala SHA-256 bhi assetlinks.json mein jodo, warna app mein address bar dikhega.
+6. 12 testers opt-in karein aur lagataar 14 din opted-in rahein. Phir Production access apply karo.
+7. Store listing: privacy URL = https://USERNAME.github.io/privacy.html , icon 512x512, screenshots, feature graphic 1024x500.
+
+Note: game update karo to sw.js mein fruitbust-v1 ko v2, v3... karo.
