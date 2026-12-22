@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.papali2801pal.fruitbust",
+        "sha256_cert_fingerprints": ["2F:DA:CE:61:10:A7:7B:BF:EA:93:F9:AF:4C:A0:AE:0F:B5:45:25:AF:F4:24:9F:A3:DF:9B:9B:F4:F6:5C:B3:07"]
+      }
+    }]
